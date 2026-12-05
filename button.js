@@ -2,224 +2,103 @@
 (function () {
     "use strict";
 
-    if (window.ARG_SUPPORT_V4) return;
-    window.ARG_SUPPORT_V4 = true;
+    if (window.ARG_SUPPORT_V6) return;
+    window.ARG_SUPPORT_V6 = true;
 
     const CONFIG = {
         brand: "aresgacor",
 
-        widgetURL: "https://atlas.caltech.it.com/w/w.js",
+        color: "#3DB7B1",
 
-        launcherSelector:
-            'button.bubble-btn[aria-label="Chat dengan ARESGACOR"]',
+        backgroundColor: "rgb(51, 51, 51)",
 
         mobileWidth: 767,
 
-        telegramURL: ""
+        widgetURL:
+            "https://atlas.caltech.it.com/w/w.js",
+
+        mobileImage:
+            "https://www.image2url.com/r2/default/images/1796464474024-318d77c8-33e1-4e7c-ba3a-73d6458529d6.png",
+
+        telegramURL:
+            "https://find-arg.info/telegramofficial",
+
+        launcherSelector:
+            'button.bubble-btn[aria-label="Chat dengan ARESGACOR"]'
     };
 
     const MOBILE = window.matchMedia(
         `(max-width: ${CONFIG.mobileWidth}px)`
     );
 
-    let launcher = null;
-    let overlay = null;
-    let scheduled = false;
-
     const observedRoots = new WeakSet();
 
+    let scheduled = false;
+
     // =====================================
-    // CSS
+    // GANTI GAMBAR BUTTON KHUSUS MOBILE
     // =====================================
 
-    const HIDE_CSS = `
+    const WIDGET_CSS = `
+
         @media (max-width: ${CONFIG.mobileWidth}px) {
 
             ${CONFIG.launcherSelector} {
+
+                background-color: transparent !important;
+
+                background-image:
+                    url("${CONFIG.mobileImage}") !important;
+
+                background-size: contain !important;
+
+                background-position: center !important;
+
+                background-repeat: no-repeat !important;
+
+                border: none !important;
+
+                box-shadow: none !important;
+
+                opacity: 1 !important;
+
+                visibility: visible !important;
+
+                pointer-events: auto !important;
+            }
+
+            ${CONFIG.launcherSelector} svg {
                 opacity: 0 !important;
-                visibility: hidden !important;
-                pointer-events: none !important;
             }
 
         }
     `;
 
-    const MAIN_CSS = `
+    // =====================================
+    // WARNA HALAMAN LAYANAN
+    // =====================================
 
-        ${HIDE_CSS}
+    const SERVICE_CSS = `
 
-        #arg-support-overlay {
-            position: fixed;
-            inset: 0;
-            z-index: 2147483647;
-            background: rgba(0,0,0,.65);
-            backdrop-filter: blur(6px);
-            -webkit-backdrop-filter: blur(6px);
-            display: none;
-            align-items: flex-end;
-            justify-content: center;
-            font-family: Arial,sans-serif;
+        .arg-service-background {
+            background: ${CONFIG.backgroundColor} !important;
         }
 
-        #arg-support-overlay.active {
-            display: flex;
+        .arg-livechat-button {
+            background: ${CONFIG.color} !important;
+            border-color: ${CONFIG.color} !important;
+            color: #FFFFFF !important;
         }
 
-        #arg-support-panel {
-            width: 100%;
-            max-width: 450px;
-            max-height: 90dvh;
-            overflow-y: auto;
-            box-sizing: border-box;
-            padding: 22px;
-            padding-bottom: calc(
-                22px + env(safe-area-inset-bottom)
-            );
-            background: linear-gradient(
-                145deg,#252525,#101010
-            );
-            border: 1px solid #94763c;
-            border-radius: 26px 26px 0 0;
-            color: #fff;
-            box-shadow: 0 -10px 50px #0008;
-            animation: argSlide .25s ease-out;
+        .arg-service-icon {
+            color: ${CONFIG.color} !important;
         }
 
-        @keyframes argSlide {
-            from {
-                transform: translateY(100%);
-                opacity: 0;
-            }
-            to {
-                transform: translateY(0);
-                opacity: 1;
-            }
+        .arg-telegram-icon {
+            background-color: ${CONFIG.color} !important;
+            color: #FFFFFF !important;
         }
 
-        .arg-handle {
-            width: 40px;
-            height: 4px;
-            border-radius: 10px;
-            background: #ffffff35;
-            margin: 0 auto 20px;
-        }
-
-        .arg-header {
-            display: flex;
-            align-items: center;
-            justify-content: space-between;
-            margin-bottom: 20px;
-        }
-
-        .arg-title {
-            color: #f0d18a;
-            font-size: 22px;
-            font-weight: 800;
-            letter-spacing: .7px;
-        }
-
-        .arg-subtitle {
-            color: #aaa;
-            font-size: 12px;
-            margin-top: 5px;
-        }
-
-        .arg-close {
-            width: 35px;
-            height: 35px;
-            border: 1px solid #ffffff15;
-            border-radius: 50%;
-            background: #ffffff10;
-            color: #fff;
-            font-size: 24px;
-            cursor: pointer;
-        }
-
-        .arg-welcome {
-            font-size: 13px;
-            color: #ccc;
-            line-height: 1.6;
-            margin-bottom: 20px;
-        }
-
-        .arg-service {
-            width: 100%;
-            display: flex;
-            align-items: center;
-            gap: 13px;
-            padding: 15px;
-            margin-bottom: 10px;
-            border: 1px solid #d9ad5740;
-            border-radius: 15px;
-            background: linear-gradient(
-                135deg,#373023,#202020
-            );
-            color: #efd18a;
-            text-align: left;
-            cursor: pointer;
-            box-sizing: border-box;
-            transition: transform .15s ease;
-        }
-
-        .arg-service:active {
-            transform: scale(.97);
-        }
-
-        .arg-icon {
-            width: 42px;
-            height: 42px;
-            flex-shrink: 0;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            background: #d9ad5715;
-            border-radius: 12px;
-            font-size: 22px;
-        }
-
-        .arg-info {
-            flex: 1;
-        }
-
-        .arg-info strong {
-            display: block;
-            font-size: 14px;
-            font-weight: 700;
-        }
-
-        .arg-info small {
-            display: block;
-            margin-top: 5px;
-            font-size: 11px;
-            color: #bbb;
-        }
-
-        .arg-arrow {
-            font-size: 15px;
-            color: #d9ad57;
-        }
-
-        .arg-footer {
-            margin-top: 20px;
-            text-align: center;
-            color: #999;
-            font-size: 11px;
-        }
-
-        .arg-online {
-            display: inline-block;
-            width: 7px;
-            height: 7px;
-            border-radius: 50%;
-            background: #36d399;
-            margin-right: 5px;
-        }
-
-        @media (min-width: ${CONFIG.mobileWidth + 1}px) {
-            #arg-support-overlay {
-                display: none !important;
-            }
-        }
     `;
 
     // =====================================
@@ -228,131 +107,321 @@
 
     function installCSS(root, css, id) {
 
-        if (root.querySelector(`#${id}`)) return;
+        if (root.querySelector("#" + id)) return;
 
-        const style = document.createElement("style");
+        const doc = root.nodeType === 9
+            ? root
+            : root.ownerDocument;
+
+        const style = doc.createElement("style");
 
         style.id = id;
         style.textContent = css;
 
-        if (root === document) {
-            document.head.appendChild(style);
+        if (root.nodeType === 9) {
+
+            if (root.head) {
+                root.head.appendChild(style);
+            }
+
         } else {
+
             root.appendChild(style);
+
         }
     }
 
     // =====================================
-    // DETEKSI WIDGET
+    // DETEKSI WIDGET DAN SHADOW DOM
     // =====================================
 
-    function findLauncher(root = document) {
+    function scanWidget(root = document) {
 
-        const found = root.querySelector(
-            CONFIG.launcherSelector
+        installCSS(
+            root,
+            WIDGET_CSS,
+            "arg-widget-style-v6"
         );
 
-        if (found) {
-            return found;
-        }
+        observeRoot(root);
 
         const elements = root.querySelectorAll("*");
 
         for (const el of elements) {
 
-            // Mendukung Shadow DOM terbuka
             if (el.shadowRoot) {
 
-                const result = findLauncher(
-                    el.shadowRoot
-                );
+                scanWidget(el.shadowRoot);
 
-                if (result) return result;
             }
 
-            // Mendukung iframe same-origin
             if (el.tagName === "IFRAME") {
 
                 try {
 
                     if (el.contentDocument) {
-
-                        const result = findLauncher(
-                            el.contentDocument
-                        );
-
-                        if (result) return result;
+                        scanWidget(el.contentDocument);
                     }
 
                 } catch (error) {
-                    // Abaikan iframe lintas domain
+                    // Abaikan iframe lintas domain.
                 }
+
+            }
+        }
+    }
+
+    // =====================================
+    // CARI HALAMAN DUKUNGAN 24 JAM
+    // =====================================
+
+    function findServiceCard() {
+
+        const elements = document.querySelectorAll(
+            "h1,h2,h3,h4,div,span,p"
+        );
+
+        for (const el of elements) {
+
+            if (el.children.length > 0) continue;
+
+            if (
+                el.textContent.trim() !==
+                "Dukungan 24 Jam"
+            ) continue;
+
+            let card = el.parentElement;
+
+            for (let i = 0; i < 6 && card; i++) {
+
+                const buttons = card.querySelectorAll(
+                    'button,a,[role="button"]'
+                );
+
+                const livechat = Array.from(buttons)
+                    .find(function (button) {
+
+                        return button.textContent
+                            .trim()
+                            .toUpperCase() === "LIVE CHAT";
+
+                    });
+
+                if (livechat) {
+
+                    return {
+                        card: card,
+                        livechat: livechat
+                    };
+
+                }
+
+                card = card.parentElement;
             }
         }
 
         return null;
     }
 
-    function getLauncher() {
+    // =====================================
+    // UPDATE WARNA IKON
+    // =====================================
 
-        if (launcher && launcher.isConnected) {
-            return launcher;
-        }
+    function updateIcon(svg) {
 
-        launcher = findLauncher();
+        svg.classList.add("arg-service-icon");
 
-        return launcher;
+        svg.querySelectorAll("[fill],[stroke]")
+            .forEach(function (item) {
+
+                const fill = item.getAttribute("fill");
+
+                const stroke = item.getAttribute("stroke");
+
+                if (fill && fill !== "none") {
+
+                    item.style.setProperty(
+                        "fill",
+                        CONFIG.color,
+                        "important"
+                    );
+
+                }
+
+                if (stroke && stroke !== "none") {
+
+                    item.style.setProperty(
+                        "stroke",
+                        CONFIG.color,
+                        "important"
+                    );
+
+                }
+            });
     }
 
     // =====================================
-    // HIDE FLOATING BUTTON MOBILE
+    // UPDATE TELEGRAM
     // =====================================
 
-    function hideLauncher() {
+    function updateTelegram() {
 
-        if (!MOBILE.matches) return;
+        const links = document.querySelectorAll(
+            "a[href]"
+        );
 
-        const button = getLauncher();
+        for (const link of links) {
 
-        if (!button) return;
+            const href = link.getAttribute("href") || "";
 
-        const root = button.getRootNode();
+            if (
+                !/telegramrotator|telegramofficial/i
+                    .test(href)
+            ) continue;
 
-        if (root === document) {
+            if (href !== CONFIG.telegramURL) {
 
-            installCSS(
-                document,
-                HIDE_CSS,
-                "arg-hide-launcher"
+                link.setAttribute(
+                    "href",
+                    CONFIG.telegramURL
+                );
+
+            }
+
+            link.setAttribute("target", "_blank");
+
+            link.setAttribute(
+                "rel",
+                "noopener noreferrer"
             );
 
-        } else if (root.nodeType === 11) {
-
-            installCSS(
-                root,
-                HIDE_CSS,
-                "arg-shadow-hide-launcher"
+            const labels = link.querySelectorAll(
+                "span,p,div"
             );
 
-        } else if (root.nodeType === 9) {
+            for (const label of labels) {
 
-            installCSS(
-                root,
-                HIDE_CSS,
-                "arg-frame-hide-launcher"
-            );
+                if (label.children.length > 0) continue;
+
+                if (
+                    /telegramrotator/i.test(
+                        label.textContent
+                    )
+                ) {
+
+                    label.textContent = "Telegram";
+
+                }
+            }
+
+            link.querySelectorAll("svg")
+                .forEach(function (svg) {
+
+                    const parent = svg.parentElement;
+
+                    if (!parent) return;
+
+                    const rect =
+                        parent.getBoundingClientRect();
+
+                    if (
+                        rect.width >= 35 &&
+                        rect.width <= 80 &&
+                        rect.height >= 35 &&
+                        rect.height <= 80
+                    ) {
+
+                        parent.classList.add(
+                            "arg-telegram-icon"
+                        );
+
+                    }
+                });
         }
-
-        observeRoot(root);
     }
 
     // =====================================
-    // MONITOR WIDGET
+    // UPDATE HALAMAN LAYANAN
     // =====================================
+
+    function updateServicePage() {
+
+        const result = findServiceCard();
+
+        // Bersihkan warna latar saat pindah halaman.
+        if (!result) {
+
+            document.querySelectorAll(
+                ".arg-service-background"
+            ).forEach(function (el) {
+
+                el.classList.remove(
+                    "arg-service-background"
+                );
+
+            });
+
+            return;
+        }
+
+        const card = result.card;
+
+        const livechat = result.livechat;
+
+        livechat.classList.add(
+            "arg-livechat-button"
+        );
+
+        card.querySelectorAll("svg")
+            .forEach(updateIcon);
+
+        // Cari container halaman layanan.
+        const page = card.closest(
+            'main,[role="main"]'
+        );
+
+        if (page) {
+
+            page.classList.add(
+                "arg-service-background"
+            );
+
+        } else {
+
+            const parent = card.parentElement;
+
+            if (
+                parent &&
+                parent !== document.body &&
+                parent !== document.documentElement
+            ) {
+
+                parent.classList.add(
+                    "arg-service-background"
+                );
+
+            }
+        }
+
+        updateTelegram();
+    }
+
+    // =====================================
+    // REFRESH
+    // =====================================
+
+    function refresh() {
+
+        if (MOBILE.matches) {
+            scanWidget();
+        }
+
+        updateServicePage();
+    }
 
     function scheduleRefresh() {
 
-        if (!MOBILE.matches || scheduled) return;
+        if (scheduled) return;
 
         scheduled = true;
 
@@ -360,10 +429,14 @@
 
             scheduled = false;
 
-            hideLauncher();
+            refresh();
 
-        }, 250);
+        }, 300);
     }
+
+    // =====================================
+    // MONITOR PERUBAHAN WEBSITE
+    // =====================================
 
     function observeRoot(root) {
 
@@ -376,312 +449,12 @@
         );
 
         observer.observe(root, {
+
             childList: true,
+
             subtree: true
+
         });
-    }
-
-    // =====================================
-    // MENU LAYANAN
-    // =====================================
-
-    function createMenu() {
-
-        if (document.getElementById(
-            "arg-support-overlay"
-        )) return;
-
-        overlay = document.createElement("div");
-
-        overlay.id = "arg-support-overlay";
-
-        overlay.innerHTML = `
-
-            <div id="arg-support-panel"
-                 role="dialog"
-                 aria-modal="true"
-                 aria-label="Pusat Layanan">
-
-                <div class="arg-handle"></div>
-
-                <div class="arg-header">
-
-                    <div>
-
-                        <div class="arg-title">
-                            ARESGACOR
-                        </div>
-
-                        <div class="arg-subtitle">
-                            Pusat Layanan Pelanggan
-                        </div>
-
-                    </div>
-
-                    <button type="button"
-                            class="arg-close"
-                            aria-label="Tutup">
-                        ×
-                    </button>
-
-                </div>
-
-                <div class="arg-welcome">
-                    Selamat datang, Kak! 👋
-                    <br>
-                    Silakan pilih layanan yang
-                    kakak butuhkan.
-                </div>
-
-                <button type="button"
-                        class="arg-service"
-                        data-service="livechat">
-
-                    <span class="arg-icon">💬</span>
-
-                    <span class="arg-info">
-                        <strong>Live Chat</strong>
-                        <small>
-                            Hubungi customer service
-                        </small>
-                    </span>
-
-                    <span class="arg-arrow">❯</span>
-
-                </button>
-
-                <button type="button"
-                        class="arg-service"
-                        data-service="telegram">
-
-                    <span class="arg-icon">✈️</span>
-
-                    <span class="arg-info">
-                        <strong>Telegram</strong>
-                        <small>
-                            Layanan bantuan Telegram
-                        </small>
-                    </span>
-
-                    <span class="arg-arrow">❯</span>
-
-                </button>
-
-                <button type="button"
-                        class="arg-service"
-                        data-service="deposit">
-
-                    <span class="arg-icon">💳</span>
-
-                    <span class="arg-info">
-                        <strong>Bantuan Deposit</strong>
-                        <small>
-                            Kendala transaksi deposit
-                        </small>
-                    </span>
-
-                    <span class="arg-arrow">❯</span>
-
-                </button>
-
-                <button type="button"
-                        class="arg-service"
-                        data-service="other">
-
-                    <span class="arg-icon">🎧</span>
-
-                    <span class="arg-info">
-                        <strong>Bantuan Lainnya</strong>
-                        <small>
-                            Informasi dan kendala akun
-                        </small>
-                    </span>
-
-                    <span class="arg-arrow">❯</span>
-
-                </button>
-
-                <div class="arg-footer">
-                    <span class="arg-online"></span>
-                    Customer Service • ARESGACOR
-                </div>
-
-            </div>
-        `;
-
-        document.body.appendChild(overlay);
-
-        overlay.addEventListener("click", function (e) {
-
-            if (!(e.target instanceof Element)) return;
-
-            if (
-                e.target === overlay ||
-                e.target.closest(".arg-close")
-            ) {
-                closeMenu();
-                return;
-            }
-
-            const button = e.target.closest(
-                "[data-service]"
-            );
-
-            if (!button) return;
-
-            const service = button.dataset.service;
-
-            if (service === "telegram") {
-
-                if (!CONFIG.telegramURL) {
-
-                    alert(
-                        "Layanan Telegram belum tersedia."
-                    );
-
-                    return;
-                }
-
-                window.open(
-                    CONFIG.telegramURL,
-                    "_blank",
-                    "noopener,noreferrer"
-                );
-
-                closeMenu();
-
-                return;
-            }
-
-            openLiveChat();
-        });
-    }
-
-    function openMenu() {
-
-        if (!MOBILE.matches || !overlay) return;
-
-        overlay.classList.add("active");
-
-        hideLauncher();
-    }
-
-    function closeMenu() {
-
-        if (!overlay) return;
-
-        overlay.classList.remove("active");
-    }
-
-    // =====================================
-    // BUKA LIVE CHAT ASLI
-    // =====================================
-
-    function openLiveChat() {
-
-        const button = getLauncher();
-
-        if (!button) {
-
-            alert(
-                "Live Chat sedang dimuat. " +
-                "Silakan coba kembali."
-            );
-
-            return;
-        }
-
-        closeMenu();
-
-        // Tombol tetap tersembunyi.
-        // Widget dibuka melalui klik JavaScript.
-        button.click();
-    }
-
-    // =====================================
-    // DETEKSI MENU CHAT NAVIGASI
-    // =====================================
-
-    function isChatMenu(target) {
-
-        if (!(target instanceof Element)) {
-            return false;
-        }
-
-        if (overlay && overlay.contains(target)) {
-            return false;
-        }
-
-        if (target.closest(CONFIG.launcherSelector)) {
-            return false;
-        }
-
-        let el = target;
-
-        for (let i = 0; i < 5 && el; i++) {
-
-            const spans = el.querySelectorAll(
-                'span[class*="variant-captionMedium"]'
-            );
-
-            const labels = Array.from(spans);
-
-            if (el.matches(
-                'span[class*="variant-captionMedium"]'
-            )) {
-                labels.push(el);
-            }
-
-            // Hindari menangkap seluruh navigasi
-            if (labels.length > 1) return false;
-
-            const chatLabel = labels.find(
-                span => span.textContent.trim() === "Chat"
-            );
-
-            if (
-                chatLabel &&
-                el.querySelector("svg")
-            ) {
-                return true;
-            }
-
-            el = el.parentElement;
-        }
-
-        return false;
-    }
-
-    function bindChatMenu() {
-
-        window.addEventListener(
-            "click",
-            function (e) {
-
-                // Desktop tidak diubah
-                if (!MOBILE.matches) return;
-
-                if (!isChatMenu(e.target)) return;
-
-                e.preventDefault();
-                e.stopPropagation();
-                e.stopImmediatePropagation();
-
-                openMenu();
-
-            },
-            true
-        );
-
-        document.addEventListener(
-            "keydown",
-            function (e) {
-
-                if (e.key === "Escape") {
-                    closeMenu();
-                }
-            }
-        );
     }
 
     // =====================================
@@ -698,17 +471,14 @@
 
         });
 
-        if (exists) {
-
-            scheduleRefresh();
-
-            return;
-        }
+        if (exists) return;
 
         const widget = document.createElement("script");
 
         widget.src = CONFIG.widgetURL;
+
         widget.async = true;
+
         widget.dataset.brand = CONFIG.brand;
 
         widget.addEventListener(
@@ -719,32 +489,15 @@
         widget.addEventListener(
             "error",
             function () {
+
                 console.warn(
-                    "[ARG] Widget gagal dimuat."
+                    "[ARG V6] Widget gagal dimuat."
                 );
+
             }
         );
 
         document.body.appendChild(widget);
-    }
-
-    // =====================================
-    // RESPONSIVE MOBILE & DESKTOP
-    // =====================================
-
-    function handleScreenChange() {
-
-        if (MOBILE.matches) {
-
-            hideLauncher();
-
-        } else {
-
-            closeMenu();
-
-            // CSS mobile otomatis tidak berlaku.
-            // Floating button desktop tetap normal.
-        }
     }
 
     // =====================================
@@ -755,37 +508,36 @@
 
         installCSS(
             document,
-            MAIN_CSS,
-            "arg-support-style-v4"
+            WIDGET_CSS,
+            "arg-widget-style-v6"
         );
 
-        createMenu();
+        installCSS(
+            document,
+            SERVICE_CSS,
+            "arg-service-style-v6"
+        );
 
-        bindChatMenu();
-
-        observeRoot(document.body);
+        observeRoot(document);
 
         loadWidget();
 
-        handleScreenChange();
+        refresh();
 
         if (MOBILE.addEventListener) {
 
             MOBILE.addEventListener(
                 "change",
-                handleScreenChange
+                scheduleRefresh
             );
 
         } else {
 
-            MOBILE.addListener(
-                handleScreenChange
-            );
+            MOBILE.addListener(scheduleRefresh);
+
         }
 
-        // Antisipasi widget yang terlambat muncul
         [
-            300,
             500,
             1000,
             2000,
@@ -794,20 +546,13 @@
             15000
         ].forEach(function (delay) {
 
-            setTimeout(
-                hideLauncher,
-                delay
-            );
+            setTimeout(refresh, delay);
 
         });
 
-        window.ARGSupport = {
-            version: "4.0",
-            open: openMenu,
-            close: closeMenu,
-            refresh: hideLauncher,
-            livechat: openLiveChat
-        };
+        console.info(
+            "[ARG SUPPORT V6] Active"
+        );
     }
 
     if (document.readyState === "loading") {
