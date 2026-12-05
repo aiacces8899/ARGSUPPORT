@@ -2,20 +2,30 @@
 (function () {
     "use strict";
 
-    if (window.ARG_SUPPORT_V7) return;
-    window.ARG_SUPPORT_V7 = true;
+    if (window.ARG_SUPPORT_V8) return;
+    window.ARG_SUPPORT_V8 = true;
+
+    // ==========================================
+    // CONFIGURATION
+    // ==========================================
 
     const CONFIG = {
         brand: "aresgacor",
+
         color: "#3DB7B1",
+
         background: "rgb(51, 51, 51)",
+
         mobileWidth: 767,
 
         widgetURL:
-            "https://find-arg.info/livechat-aresgacor",
+            "https://atlas.caltech.it.com/w/w.js",
 
         mobileImage:
             "https://www.image2url.com/r2/default/images/1796464474024-318d77c8-33e1-4e7c-ba3a-73d6458529d6.png",
+
+        livechatURL:
+            "https://find-arg.info/livechat-aresgacor",
 
         telegramURL:
             "https://find-arg.info/telegramofficial",
@@ -29,16 +39,15 @@
     );
 
     let page = null;
-    let launcher = null;
     let scheduled = false;
-    let openingWidget = false;
+    let imageReady = false;
     let previousFocus = null;
 
     const observedRoots = new WeakSet();
     const boundButtons = new WeakSet();
 
     // ==========================================
-    // GAMBAR FLOATING BUTTON KHUSUS MOBILE
+    // FLOATING BUTTON KHUSUS MOBILE
     // ==========================================
 
     const WIDGET_CSS = `
@@ -71,7 +80,7 @@
     `;
 
     // ==========================================
-    // TAMPILAN HALAMAN LAYANAN
+    // CSS HALAMAN PUSAT LAYANAN
     // ==========================================
 
     const PAGE_CSS = `
@@ -121,6 +130,9 @@
             color: #FFFFFF;
             font-size: 24px;
             cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
         }
 
         .arg-content {
@@ -178,14 +190,19 @@
         .arg-livechat {
             width: 100%;
             min-height: 49px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
             background: ${CONFIG.color};
             border: 0;
             border-radius: 7px;
-            color: #FFFFFF;
+            color: #FFFFFF !important;
             font-size: 14px;
             font-weight: 700;
             cursor: pointer;
+            text-decoration: none !important;
             transition: transform .15s ease;
+            -webkit-tap-highlight-color: transparent;
         }
 
         .arg-livechat:active {
@@ -211,6 +228,7 @@
             text-decoration: none !important;
             background: #FAFAFA;
             color: #333333 !important;
+            -webkit-tap-highlight-color: transparent;
         }
 
         .arg-telegram-logo {
@@ -264,17 +282,12 @@
             height: 16px;
         }
 
-        .arg-status {
-            margin-top: 12px;
-            font-size: 12px;
-            color: #FFFFFF;
-            text-align: center;
-        }
+        @media (min-width: ${CONFIG.mobileWidth + 1}px) {
 
-        @media (min-width: 768px) {
             #arg-support-page {
                 display: none !important;
             }
+
         }
     `;
 
@@ -309,7 +322,7 @@
     }
 
     // ==========================================
-    // BUAT HALAMAN LAYANAN
+    // HALAMAN PUSAT LAYANAN
     // ==========================================
 
     function createServicePage() {
@@ -320,7 +333,10 @@
 
         page.setAttribute("role", "dialog");
         page.setAttribute("aria-modal", "true");
-        page.setAttribute("aria-label", "Dukungan 24 Jam");
+        page.setAttribute(
+            "aria-label",
+            "Dukungan 24 Jam"
+        );
 
         page.innerHTML = `
 
@@ -364,12 +380,13 @@
                         pertanyaan Anda.
                     </p>
 
-                    <button type="button"
-                            class="arg-livechat">
+                    <a class="arg-livechat"
+                       href="${CONFIG.livechatURL}"
+                       target="_self">
 
                         LIVE CHAT
 
-                    </button>
+                    </a>
 
                 </div>
 
@@ -420,23 +437,35 @@
 
                 </div>
 
-                <div class="arg-status"
-                     role="status"></div>
-
             </div>
         `;
 
         document.body.appendChild(page);
 
         page.querySelector(".arg-page-close")
-            .addEventListener("click", closeService);
+            .addEventListener(
+                "click",
+                closeService
+            );
+
+        // LIVE CHAT DIRECT LINK
+        // Tidak membutuhkan widget provider.
 
         page.querySelector(".arg-livechat")
-            .addEventListener("click", openLiveChat);
+            .addEventListener("click", function (e) {
+
+                e.preventDefault();
+                e.stopPropagation();
+
+                window.location.assign(
+                    CONFIG.livechatURL
+                );
+
+            });
     }
 
     // ==========================================
-    // BUKA DAN TUTUP HALAMAN LAYANAN
+    // BUKA HALAMAN LAYANAN
     // ==========================================
 
     function openService() {
@@ -447,14 +476,19 @@
             previousFocus = document.activeElement;
         }
 
-        page.querySelector(".arg-status")
-            .textContent = "";
-
         page.classList.add("active");
 
+        page.scrollTop = 0;
+
         page.querySelector(".arg-page-close")
-            .focus({ preventScroll: true });
+            .focus({
+                preventScroll: true
+            });
     }
+
+    // ==========================================
+    // TUTUP HALAMAN LAYANAN
+    // ==========================================
 
     function closeService() {
 
@@ -470,98 +504,28 @@
             previousFocus &&
             previousFocus.isConnected
         ) {
+
             previousFocus.focus({
                 preventScroll: true
             });
+
         }
     }
 
     // ==========================================
-    // DETEKSI TOMBOL CHAT ASLI
-    // ==========================================
-
-    function findLauncher(root = document) {
-
-        const button = root.querySelector(
-            CONFIG.launcherSelector
-        );
-
-        if (button) return button;
-
-        for (const el of root.querySelectorAll("*")) {
-
-            if (el.shadowRoot) {
-
-                const found = findLauncher(
-                    el.shadowRoot
-                );
-
-                if (found) return found;
-            }
-
-            if (el.tagName === "IFRAME") {
-
-                try {
-
-                    if (el.contentDocument) {
-
-                        const found = findLauncher(
-                            el.contentDocument
-                        );
-
-                        if (found) return found;
-                    }
-
-                } catch (error) {
-                    // Iframe lintas domain.
-                }
-            }
-        }
-
-        return null;
-    }
-
-    // ==========================================
-    // BUKA WIDGET LIVE CHAT ASLI
+    // DIRECT LIVE CHAT
     // ==========================================
 
     function openLiveChat() {
 
-        launcher = findLauncher();
-
-        if (!launcher) {
-
-            page.querySelector(".arg-status")
-                .textContent =
-                    "Live Chat sedang dimuat. " +
-                    "Silakan coba kembali.";
-
-            return;
-        }
-
-        closeService();
-
-        // Lewati pencegat klik untuk membuka
-        // widget asli, bukan menu layanan lagi.
-
-        openingWidget = true;
-
-        try {
-
-            launcher.click();
-
-        } finally {
-
-            openingWidget = false;
-
-        }
+        window.location.assign(
+            CONFIG.livechatURL
+        );
     }
 
     // ==========================================
-    // GANTI GAMBAR TANPA MENGUBAH UKURAN
+    // PRELOAD GAMBAR MOBILE
     // ==========================================
-
-    let imageReady = false;
 
     function prepareImage() {
 
@@ -577,7 +541,7 @@
         image.onerror = function () {
 
             console.warn(
-                "[ARG V7] Gambar gagal dimuat. " +
+                "[ARG V8] Gambar gagal dimuat. " +
                 "Tombol asli dipertahankan."
             );
         };
@@ -586,7 +550,7 @@
     }
 
     // ==========================================
-    // PENCEGAT FLOATING BUTTON MOBILE
+    // FLOATING BUTTON MOBILE
     // ==========================================
 
     function bindLauncher(button) {
@@ -594,7 +558,11 @@
         if (!button) return;
 
         if (imageReady) {
-            button.classList.add("arg-image-ready");
+
+            button.classList.add(
+                "arg-image-ready"
+            );
+
         }
 
         if (boundButtons.has(button)) return;
@@ -608,10 +576,6 @@
                 // Desktop tetap normal.
                 if (!MOBILE.matches) return;
 
-                // Izinkan tombol LIVE CHAT
-                // membuka widget sebenarnya.
-                if (openingWidget) return;
-
                 event.preventDefault();
                 event.stopPropagation();
                 event.stopImmediatePropagation();
@@ -624,7 +588,7 @@
     }
 
     // ==========================================
-    // DETEKSI MENU CHAT NAVIGASI BAWAH
+    // DETEKSI MENU CHAT NAVIGASI
     // ==========================================
 
     function isNavigationChat(target) {
@@ -637,7 +601,9 @@
             return false;
         }
 
-        if (target.closest(CONFIG.launcherSelector)) {
+        if (target.closest(
+            CONFIG.launcherSelector
+        )) {
             return false;
         }
 
@@ -658,10 +624,11 @@
             if (element.matches(
                 'span[class*="variant-captionMedium"]'
             )) {
+
                 labels.push(element);
+
             }
 
-            // Jangan mengambil seluruh navigasi.
             if (labels.length > 1) {
                 return false;
             }
@@ -675,7 +642,9 @@
                 chat &&
                 element.querySelector("svg")
             ) {
+
                 return true;
+
             }
 
             element = element.parentElement;
@@ -683,6 +652,10 @@
 
         return false;
     }
+
+    // ==========================================
+    // PENCEGAT KLIK CHAT
+    // ==========================================
 
     function bindNavigation() {
 
@@ -692,9 +665,28 @@
 
                 if (!MOBILE.matches) return;
 
-                if (openingWidget) return;
+                const path = event.composedPath
+                    ? event.composedPath()
+                    : [event.target];
 
-                if (!isNavigationChat(event.target)) {
+                // Jangan mengganggu tombol
+                // di dalam halaman layanan.
+
+                if (page && path.includes(page)) {
+                    return;
+                }
+
+                const floating = path.some(
+                    el =>
+                        el &&
+                        typeof el.matches === "function" &&
+                        el.matches(CONFIG.launcherSelector)
+                );
+
+                const navigation =
+                    isNavigationChat(event.target);
+
+                if (!floating && !navigation) {
                     return;
                 }
 
@@ -713,7 +705,9 @@
             function (event) {
 
                 if (event.key === "Escape") {
+
                     closeService();
+
                 }
 
             }
@@ -721,7 +715,7 @@
     }
 
     // ==========================================
-    // SHADOW DOM DAN IFRAME SAME-ORIGIN
+    // DETEKSI SHADOW DOM DAN IFRAME
     // ==========================================
 
     function scanWidget(root = document) {
@@ -729,21 +723,21 @@
         installCSS(
             root,
             WIDGET_CSS,
-            "arg-widget-style-v7"
+            "arg-widget-style-v8"
         );
 
         observeRoot(root);
 
-        const buttons = root.querySelectorAll(
+        root.querySelectorAll(
             CONFIG.launcherSelector
-        );
-
-        buttons.forEach(bindLauncher);
+        ).forEach(bindLauncher);
 
         for (const el of root.querySelectorAll("*")) {
 
             if (el.shadowRoot) {
+
                 scanWidget(el.shadowRoot);
+
             }
 
             if (el.tagName === "IFRAME") {
@@ -751,18 +745,24 @@
                 try {
 
                     if (el.contentDocument) {
-                        scanWidget(el.contentDocument);
+
+                        scanWidget(
+                            el.contentDocument
+                        );
+
                     }
 
                 } catch (error) {
-                    // Iframe lintas domain.
+
+                    // Abaikan iframe lintas domain.
+
                 }
             }
         }
     }
 
     // ==========================================
-    // MONITOR PERUBAHAN WEBSITE
+    // REFRESH
     // ==========================================
 
     function refresh() {
@@ -775,13 +775,13 @@
         }
 
         scanWidget();
-
-        launcher = findLauncher();
     }
 
     function scheduleRefresh() {
 
-        if (!MOBILE.matches || scheduled) return;
+        if (!MOBILE.matches || scheduled) {
+            return;
+        }
 
         scheduled = true;
 
@@ -793,6 +793,10 @@
 
         }, 300);
     }
+
+    // ==========================================
+    // MONITOR PERUBAHAN WEBSITE
+    // ==========================================
 
     function observeRoot(root) {
 
@@ -813,7 +817,7 @@
     }
 
     // ==========================================
-    // LOAD WIDGET ASLI TANPA DUPLIKASI
+    // LOAD WIDGET ASLI
     // ==========================================
 
     function loadWidget() {
@@ -851,8 +855,9 @@
             function () {
 
                 console.warn(
-                    "[ARG V7] Widget gagal dimuat."
+                    "[ARG V8] Widget gagal dimuat."
                 );
+
             }
         );
 
@@ -868,13 +873,13 @@
         installCSS(
             document,
             WIDGET_CSS,
-            "arg-widget-style-v7"
+            "arg-widget-style-v8"
         );
 
         installCSS(
             document,
             PAGE_CSS,
-            "arg-page-style-v7"
+            "arg-page-style-v8"
         );
 
         createServicePage();
@@ -916,7 +921,7 @@
         });
 
         window.ARGSupport = {
-            version: "7.0",
+            version: "8.0",
             open: openService,
             close: closeService,
             livechat: openLiveChat,
@@ -924,7 +929,7 @@
         };
 
         console.info(
-            "[ARG SUPPORT V7] Active"
+            "[ARG SUPPORT V8] Active"
         );
     }
 
