@@ -2,24 +2,27 @@
 (function () {
     "use strict";
 
-    if (window.ARG_SUPPORT_V11) return;
-    window.ARG_SUPPORT_V11 = true;
+    if (window.ARG_SUPPORT_V12) return;
+    window.ARG_SUPPORT_V12 = true;
 
     // ==========================================
     // CONFIGURATION
     // ==========================================
 
     const CONFIG = {
+        breakpoint: 768,
+
         color: "#3DB7B1",
         background: "#333333",
 
-        breakpoint: 768,
-
         navigationSize: 28,
+        navigationScale: 1.5,
 
         desktopSize: 60,
         desktopRight: 30,
         desktopBottom: 25,
+
+        popupWidth: 370,
 
         imageURL:
             "https://www.image2url.com/r2/default/images/1796464474024-318d77c8-33e1-4e7c-ba3a-73d6458529d6.png",
@@ -41,125 +44,87 @@
         `(min-width: ${CONFIG.breakpoint}px)`
     );
 
-    let host = null;
-    let root = null;
-    let page = null;
-    let desktopButton = null;
-    let previousFocus = null;
+    let host, root, panel, floating;
+    let previousFocus;
     let scheduled = false;
-    let imageReady = false;
 
-    const observedRoots = new WeakSet();
+    const observed = new WeakSet();
 
     // ==========================================
-    // SVG ICONS
+    // ICONS
     // ==========================================
 
     const CHAT_ICON = `
-        <svg viewBox="0 0 24 24"
-             fill="none"
-             stroke="currentColor"
-             stroke-width="1.8"
-             stroke-linecap="round"
-             stroke-linejoin="round">
-
-            <path d="M21 11.5a8.4 8.4 0 0 1-9 8.4
-            9.9 9.9 0 0 1-4.2-.9L3 20.5l1.6-4.3
-            A8.4 8.4 0 0 1 3.6 11.5
-            a8.4 8.4 0 0 1 9-8.4
-            8.4 8.4 0 0 1 8.4 8.4Z"/>
-
-        </svg>
-    `;
-
-    const SUPPORT_ICON = `
         <svg viewBox="0 0 64 64"
              fill="currentColor">
-
             <path d="M9 8h29a8 8 0 0 1 8 8v17
             a8 8 0 0 1-8 8H25L13 51V41H9
             a8 8 0 0 1-8-8V16a8 8 0 0 1 8-8Z"/>
-
             <path d="M49 22h5a8 8 0 0 1 8 8v15
             a8 8 0 0 1-8 8h-2v9L41 53H29
             a8 8 0 0 1-8-8h17a12 12 0 0 0
             12-12V22Z"/>
-
         </svg>
     `;
 
     const TELEGRAM_ICON = `
         <svg viewBox="0 0 24 24"
              fill="currentColor">
-
             <path d="M21.7 3.3 2.9 10.6
             c-1.3.5-1.3 1.2-.2 1.5l4.8 1.5
             1.9 5.8c.2.6.1.8.7.8.5 0 .7-.2
             1-.5l2.3-2.2 4.9 3.6c.9.5 1.5.2
-            1.7-.8l3.1-15.7c.3-1.3-.5-1.9-1.4-1.3
+            1.7-.8l3.1-15.7c.3-1.3-.5-1.9-1.3
             ZM9 13.2l10.6-6.7c.5-.3.9-.1.5.3
             l-8.7 7.9-.4 4.1-1.3-4.4Z"/>
-
         </svg>
     `;
 
     // ==========================================
-    // CSS NAVIGASI BAWAAN WEBSITE
+    // CSS NAVIGASI WEBSITE
     // ==========================================
 
-    const NAVIGATION_CSS = `
-
-        /* Gambar pengganti disembunyikan
-           pada layar besar */
-
-        .arg-nav-custom-image {
-            display: none !important;
-        }
-
-        /* Hilangkan floating button provider
-           untuk mencegah tombol ganda */
+    const NAV_CSS = `
 
         ${CONFIG.launcherSelector} {
             display: none !important;
         }
 
-        /* Khusus layar kecil */
+        .arg-nav-image {
+            display: none !important;
+        }
 
-        @media (width < ${CONFIG.breakpoint}px) {
+        @media (max-width: 767.98px) {
 
-            .arg-nav-original-icon.arg-replaced {
+            .arg-nav-original.arg-ready {
                 display: none !important;
             }
 
-            .arg-nav-custom-image {
+            .arg-nav-image.arg-ready {
 
-                display: inline-block !important;
+                display: block !important;
 
                 width: ${CONFIG.navigationSize}px !important;
-
                 height: ${CONFIG.navigationSize}px !important;
 
                 min-width: ${CONFIG.navigationSize}px !important;
-
                 min-height: ${CONFIG.navigationSize}px !important;
 
                 max-width: ${CONFIG.navigationSize}px !important;
-
                 max-height: ${CONFIG.navigationSize}px !important;
 
                 object-fit: contain !important;
 
-                object-position: center !important;
+                transform:
+                    scale(${CONFIG.navigationScale}) !important;
 
-                padding: 0 !important;
+                transform-origin: center center !important;
 
                 margin: 0 !important;
+                padding: 0 !important;
 
                 border: 0 !important;
-
                 background: transparent !important;
-
-                vertical-align: middle !important;
 
                 flex-shrink: 0 !important;
 
@@ -169,10 +134,10 @@
     `;
 
     // ==========================================
-    // CSS PUSAT LAYANAN DAN FLOATING BUTTON
+    // CSS PUSAT LAYANAN RESPONSIVE
     // ==========================================
 
-    const INTERFACE_CSS = `
+    const CSS = `
 
         :host {
             all: initial;
@@ -187,74 +152,62 @@
             display: none !important;
         }
 
-        button, a {
+        a, button {
             -webkit-tap-highlight-color: transparent;
         }
 
         /* FLOATING BUTTON */
 
-        #arg-desktop-chat {
-
-            display: none;
+        #arg-floating {
 
             position: fixed;
 
             right: ${CONFIG.desktopRight}px;
-
             bottom: ${CONFIG.desktopBottom}px;
 
             width: ${CONFIG.desktopSize}px;
-
             height: ${CONFIG.desktopSize}px;
 
             padding: 0;
-
             margin: 0;
-
             border: 0;
 
             background: transparent;
 
-            align-items: center;
+            display: none;
 
+            align-items: center;
             justify-content: center;
 
             cursor: pointer;
-
             pointer-events: auto;
 
             transition: transform .18s ease;
-
-            text-decoration: none;
         }
 
-        #arg-desktop-chat img {
+        #arg-floating img {
 
             width: 100%;
-
             height: 100%;
 
             object-fit: contain;
 
             display: block;
 
-            border: 0;
-
             pointer-events: none;
         }
 
-        #arg-desktop-chat:hover {
+        #arg-floating:hover {
             transform: scale(1.08);
         }
 
-        #arg-desktop-chat:active {
+        #arg-floating:active {
             transform: scale(.95);
         }
 
         .arg-fallback {
 
             width: 100%;
-
             height: 100%;
 
             border-radius: 50%;
@@ -266,10 +219,7 @@
             display: flex;
 
             align-items: center;
-
             justify-content: center;
-
-            box-shadow: 0 4px 15px #0003;
         }
 
         .arg-fallback svg {
@@ -277,32 +227,13 @@
             height: 55%;
         }
 
-        /* LAYAR BESAR */
+        /* PANEL LAYANAN */
 
-        @media (min-width: ${CONFIG.breakpoint}px) {
-
-            #arg-desktop-chat {
-                display: flex;
-            }
-
-            #arg-support-page {
-                display: none !important;
-            }
-        }
-
-        /* PUSAT LAYANAN */
-
-        #arg-support-page {
+        #arg-panel {
 
             position: fixed;
 
             inset: 0;
-
-            width: 100%;
-
-            height: 100%;
-
-            height: 100dvh;
 
             background: ${CONFIG.background};
 
@@ -314,12 +245,22 @@
 
             pointer-events: auto;
 
-            padding:
-                max(16px, env(safe-area-inset-top))
-                16px
-                max(30px, env(safe-area-inset-bottom));
+            padding: 16px 16px 30px;
 
             font-family: Arial, sans-serif;
+
+            animation: arg-enter .18s ease;
+        }
+
+        @keyframes arg-enter {
+            from {
+                opacity: 0;
+                transform: translateY(8px);
+            }
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
         }
 
         .arg-header {
@@ -331,13 +272,12 @@
             display: flex;
 
             align-items: center;
-
             justify-content: space-between;
 
             padding: 8px 0;
         }
 
-        .arg-header-title {
+        .arg-title {
 
             font-size: 15px;
 
@@ -347,12 +287,11 @@
         .arg-close {
 
             width: 36px;
-
             height: 36px;
 
-            border: 1px solid #ffffff30;
-
             border-radius: 50%;
+
+            border: 1px solid #ffffff30;
 
             background: #ffffff12;
 
@@ -363,7 +302,6 @@
             display: flex;
 
             align-items: center;
-
             justify-content: center;
 
             cursor: pointer;
@@ -393,18 +331,16 @@
             box-shadow: 0 5px 20px #0002;
         }
 
-        .arg-support-logo {
+        .arg-logo {
 
             position: absolute;
 
             top: -46px;
-
             left: 50%;
 
             transform: translateX(-50%);
 
             width: 94px;
-
             height: 94px;
 
             border: 4px solid ${CONFIG.color};
@@ -418,14 +354,11 @@
             display: flex;
 
             align-items: center;
-
             justify-content: center;
         }
 
-        .arg-support-logo svg {
-
+        .arg-logo svg {
             width: 52px;
-
             height: 52px;
         }
 
@@ -445,8 +378,6 @@
         .arg-description {
 
             font-size: 13px;
-
-            font-weight: 500;
 
             color: #777777;
 
@@ -476,14 +407,13 @@
             display: flex;
 
             align-items: center;
-
             justify-content: center;
 
             cursor: pointer;
         }
 
-        .arg-livechat:active {
-            transform: scale(.98);
+        .arg-livechat:hover {
+            filter: brightness(1.05);
         }
 
         .arg-telegram-card {
@@ -509,7 +439,7 @@
 
             align-items: center;
 
-            gap: 14px;
+            gap: 12px;
 
             border: 1px solid #DDDDDD;
 
@@ -524,9 +454,8 @@
 
         .arg-telegram-logo {
 
-            width: 49px;
-
-            height: 49px;
+            width: 46px;
+            height: 46px;
 
             flex-shrink: 0;
 
@@ -539,21 +468,16 @@
             display: flex;
 
             align-items: center;
-
             justify-content: center;
         }
 
         .arg-telegram-logo svg {
-
             width: 26px;
-
             height: 26px;
         }
 
         .arg-telegram-info {
-
             flex: 1;
-
             min-width: 0;
         }
 
@@ -580,7 +504,6 @@
         .arg-arrow {
 
             width: 28px;
-
             height: 28px;
 
             flex-shrink: 0;
@@ -592,55 +515,91 @@
             display: flex;
 
             align-items: center;
-
             justify-content: center;
+
+            font-size: 20px;
         }
 
-        .arg-arrow svg {
+        /* LAYAR BESAR: POPUP KANAN BAWAH */
 
-            width: 16px;
+        @media (min-width: ${CONFIG.breakpoint}px) {
 
-            height: 16px;
+            #arg-floating {
+                display: flex;
+            }
+
+            #arg-panel {
+
+                inset: auto;
+
+                right: ${CONFIG.desktopRight}px;
+
+                bottom: ${
+                    CONFIG.desktopBottom +
+                    CONFIG.desktopSize + 15
+                }px;
+
+                width: ${CONFIG.popupWidth}px;
+
+                max-width: calc(100vw - 40px);
+
+                max-height: calc(100vh - 125px);
+
+                max-height: calc(100dvh - 125px);
+
+                padding: 16px;
+
+                border: 1px solid #ffffff20;
+
+                border-radius: 16px;
+
+                box-shadow:
+                    0 12px 45px rgba(0,0,0,.45);
+            }
+
+            .arg-content {
+                margin-top: 55px;
+            }
+
+            .arg-heading {
+                font-size: 21px;
+            }
+        }
+
+        /* LAYAR KECIL: FULL SCREEN */
+
+        @media (max-width: 767.98px) {
+
+            #arg-panel {
+
+                width: 100%;
+
+                height: 100%;
+
+                height: 100dvh;
+
+                padding-top:
+                    max(16px, env(safe-area-inset-top));
+
+                padding-bottom:
+                    max(30px, env(safe-area-inset-bottom));
+            }
         }
 
         @media (prefers-reduced-motion: reduce) {
 
-            #arg-desktop-chat {
+            #arg-panel {
+                animation: none;
+            }
+
+            #arg-floating {
                 transition: none;
             }
         }
     `;
 
     // ==========================================
-    // PASANG CSS NAVIGASI
-    // ==========================================
-
-    function installNavigationCSS(currentRoot) {
-
-        if (
-            currentRoot.querySelector(
-                "#arg-navigation-style-v11"
-            )
-        ) return;
-
-        const style = document.createElement("style");
-
-        style.id = "arg-navigation-style-v11";
-
-        style.textContent = NAVIGATION_CSS;
-
-        if (currentRoot.nodeType === 9) {
-
-            currentRoot.head.appendChild(style);
-
-        } else {
-
-            currentRoot.appendChild(style);
-        }
-    }
-
-    // ==========================================
-    // BUAT INTERFACE
+    // MEMBUAT INTERFACE
     // ==========================================
 
     function createInterface() {
@@ -649,13 +608,11 @@
 
         host = document.createElement("div");
 
-        host.id = "arg-support-v11";
+        host.id = "arg-support-v12";
 
         host.style.cssText = `
             position: fixed !important;
             inset: 0 !important;
-            width: 100% !important;
-            height: 100% !important;
             pointer-events: none !important;
             z-index: 2147483647 !important;
         `;
@@ -666,31 +623,29 @@
 
         root.innerHTML = `
 
-            <style>${INTERFACE_CSS}</style>
+            <style>${CSS}</style>
 
-            <a id="arg-desktop-chat"
-               href="${CONFIG.livechatURL}"
-               target="_self"
-               aria-label="Live Chat"
-               title="Live Chat">
+            <button id="arg-floating"
+                    type="button"
+                    aria-label="Pusat Layanan"
+                    aria-expanded="false">
 
                 <span class="arg-fallback">
                     ${CHAT_ICON}
                 </span>
 
-                <img alt="Live Chat" hidden>
+                <img alt="Chat" hidden>
 
-            </a>
+            </button>
 
-            <section id="arg-support-page"
+            <section id="arg-panel"
                      role="dialog"
-                     aria-modal="true"
                      aria-label="Pusat Layanan"
                      hidden>
 
                 <div class="arg-header">
 
-                    <div class="arg-header-title">
+                    <div class="arg-title">
                         Pusat Layanan
                     </div>
 
@@ -706,8 +661,8 @@
 
                     <div class="arg-main-card">
 
-                        <div class="arg-support-logo">
-                            ${SUPPORT_ICON}
+                        <div class="arg-logo">
+                            ${CHAT_ICON}
                         </div>
 
                         <h2 class="arg-heading">
@@ -753,16 +708,7 @@
                             </div>
 
                             <div class="arg-arrow">
-
-                                <svg viewBox="0 0 24 24"
-                                     fill="none"
-                                     stroke="currentColor"
-                                     stroke-width="2">
-
-                                    <path d="m9 6 6 6-6 6"/>
-
-                                </svg>
-
+                                ›
                             </div>
 
                         </a>
@@ -774,37 +720,39 @@
             </section>
         `;
 
-        desktopButton = root.querySelector(
-            "#arg-desktop-chat"
+        floating = root.querySelector(
+            "#arg-floating"
         );
 
-        page = root.querySelector(
-            "#arg-support-page"
+        panel = root.querySelector(
+            "#arg-panel"
         );
 
-        const image = desktopButton.querySelector(
-            "img"
-        );
+        const image = floating.querySelector("img");
 
-        const fallback = desktopButton.querySelector(
+        const fallback = floating.querySelector(
             ".arg-fallback"
         );
 
-        image.addEventListener("load", function () {
-
+        image.onload = function () {
             image.hidden = false;
-
             fallback.hidden = true;
-        });
+        };
 
-        image.addEventListener("error", function () {
-
+        image.onerror = function () {
             image.hidden = true;
-
             fallback.hidden = false;
-        });
+        };
 
         image.src = CONFIG.imageURL;
+
+        // Desktop tidak langsung redirect.
+        // Hanya membuka atau menutup popup.
+
+        floating.addEventListener(
+            "click",
+            toggleService
+        );
 
         root.querySelector(".arg-close")
             .addEventListener(
@@ -812,59 +760,29 @@
                 closeService
             );
 
-        root.querySelector(".arg-livechat")
-            .addEventListener("click", function (event) {
-
-                event.preventDefault();
-
-                event.stopPropagation();
-
-                openLiveChat();
-            });
-
-        desktopButton.addEventListener(
-            "click",
-            function (event) {
-
-                event.preventDefault();
-
-                event.stopPropagation();
-
-                openLiveChat();
-            }
-        );
-
         document.body.appendChild(host);
     }
 
     // ==========================================
-    // DIRECT LIVE CHAT
-    // ==========================================
-
-    function openLiveChat() {
-
-        window.location.assign(
-            CONFIG.livechatURL
-        );
-    }
-
-    // ==========================================
-    // BUKA PUSAT LAYANAN
+    // BUKA / TUTUP POPUP
     // ==========================================
 
     function openService() {
 
-        if (!page || SCREEN.matches) return;
+        if (!panel) return;
 
-        if (page.hidden) {
-
-            previousFocus =
-                document.activeElement;
+        if (panel.hidden) {
+            previousFocus = document.activeElement;
         }
 
-        page.hidden = false;
+        panel.hidden = false;
 
-        page.scrollTop = 0;
+        panel.scrollTop = 0;
+
+        floating.setAttribute(
+            "aria-expanded",
+            "true"
+        );
 
         root.querySelector(".arg-close")
             .focus({
@@ -872,60 +790,89 @@
             });
     }
 
-    // ==========================================
-    // TUTUP PUSAT LAYANAN
-    // ==========================================
-
     function closeService() {
 
-        if (!page) return;
+        if (!panel || panel.hidden) return;
 
-        const wasOpen = !page.hidden;
+        panel.hidden = true;
 
-        page.hidden = true;
+        floating.setAttribute(
+            "aria-expanded",
+            "false"
+        );
 
         if (
-            wasOpen &&
             previousFocus &&
             previousFocus.isConnected
         ) {
-
             previousFocus.focus({
                 preventScroll: true
             });
         }
     }
 
+    function toggleService() {
+
+        if (!panel) return;
+
+        if (panel.hidden) {
+            openService();
+        } else {
+            closeService();
+        }
+    }
+
     // ==========================================
-    // CARI MENU CHAT BAWAAN
+    // INSTALL CSS NAVIGASI
+    // ==========================================
+
+    function installNavCSS(currentRoot) {
+
+        if (
+            currentRoot.querySelector(
+                "#arg-nav-style-v12"
+            )
+        ) return;
+
+        const style = document.createElement(
+            "style"
+        );
+
+        style.id = "arg-nav-style-v12";
+
+        style.textContent = NAV_CSS;
+
+        if (currentRoot.nodeType === 9) {
+
+            currentRoot.head.appendChild(style);
+
+        } else {
+
+            currentRoot.appendChild(style);
+        }
+    }
+
+    // ==========================================
+    // DETEKSI ITEM CHAT
     // ==========================================
 
     function findChatItem(label) {
 
-        let element = label.parentElement;
+        let item = label.parentElement;
 
         for (
             let i = 0;
-            i < 5 && element;
+            i < 5 && item;
             i++
         ) {
 
-            const labels = Array.from(
-                element.querySelectorAll(
-                    CONFIG.labelSelector
-                )
+            const labels = item.querySelectorAll(
+                CONFIG.labelSelector
             );
 
-            // Jangan sampai mengambil
-            // seluruh menu navigasi.
+            if (labels.length > 1) return null;
 
-            if (labels.length > 1) {
-                return null;
-            }
-
-            const icon = element.querySelector(
-                "svg"
-            );
+            const icon = item.querySelector("svg");
 
             if (
                 labels.length === 1 &&
@@ -934,22 +881,22 @@
             ) {
 
                 return {
-                    item: element,
-                    icon: icon
+                    item,
+                    icon
                 };
             }
 
-            element = element.parentElement;
+            item = item.parentElement;
         }
 
         return null;
     }
 
     // ==========================================
-    // TIMPA IKON CHAT BAWAAN
+    // TIMPA GAMBAR CHAT
     // ==========================================
 
-    function replaceNavigationIcon(currentRoot) {
+    function replaceChatIcons(currentRoot) {
 
         const labels = currentRoot.querySelectorAll(
             CONFIG.labelSelector
@@ -965,35 +912,33 @@
 
             if (!result) continue;
 
-            const item = result.item;
-
-            const originalIcon = result.icon;
+            const { item, icon } = result;
 
             item.classList.add(
                 "arg-navigation-chat"
             );
 
-            // Ikon asli dipertahankan
-            // agar dapat kembali pada layar besar.
-
-            originalIcon.classList.add(
-                "arg-nav-original-icon"
+            icon.classList.add(
+                "arg-nav-original"
             );
 
-            if (!imageReady) continue;
+            const existing = item.querySelector(
+                ".arg-nav-image"
+            );
 
-            const existingImage =
-                item.querySelector(
-                    ".arg-nav-custom-image"
-                );
+            if (existing) {
 
-            if (existingImage) {
+                if (
+                    existing.complete &&
+                    existing.naturalWidth > 0
+                ) {
 
-                if (existingImage.complete &&
-                    existingImage.naturalWidth > 0) {
+                    existing.classList.add(
+                        "arg-ready"
+                    );
 
-                    originalIcon.classList.add(
-                        "arg-replaced"
+                    icon.classList.add(
+                        "arg-ready"
                     );
                 }
 
@@ -1004,8 +949,7 @@
                 "img"
             );
 
-            image.className =
-                "arg-nav-custom-image";
+            image.className = "arg-nav-image";
 
             image.alt = "";
 
@@ -1013,39 +957,28 @@
 
             image.height = CONFIG.navigationSize;
 
+            image.draggable = false;
+
             image.setAttribute(
                 "aria-hidden",
                 "true"
             );
 
-            image.draggable = false;
+            image.onload = function () {
 
-            image.addEventListener(
-                "load",
-                function () {
+                image.classList.add("arg-ready");
 
-                    originalIcon.classList.add(
-                        "arg-replaced"
-                    );
-                }
-            );
+                icon.classList.add("arg-ready");
+            };
 
-            image.addEventListener(
-                "error",
-                function () {
+            image.onerror = function () {
 
-                    originalIcon.classList.remove(
-                        "arg-replaced"
-                    );
+                icon.classList.remove("arg-ready");
 
-                    image.remove();
-                }
-            );
+                image.remove();
+            };
 
-            // Gambar dipasang tepat pada
-            // posisi ikon SVG sebelumnya.
-
-            originalIcon.insertAdjacentElement(
+            icon.insertAdjacentElement(
                 "afterend",
                 image
             );
@@ -1055,10 +988,10 @@
     }
 
     // ==========================================
-    // DETEKSI KLIK MENU CHAT
+    // DETEKSI KLIK CHAT BAWAAN
     // ==========================================
 
-    function isNavigationChat(target) {
+    function isChatNavigation(target) {
 
         if (
             !target ||
@@ -1066,9 +999,7 @@
         ) return false;
 
         if (
-            target.closest(
-                ".arg-navigation-chat"
-            )
+            target.closest(".arg-navigation-chat")
         ) return true;
 
         let element = target;
@@ -1086,18 +1017,12 @@
             );
 
             if (
-                element.matches(
-                    CONFIG.labelSelector
-                )
+                element.matches(CONFIG.labelSelector)
             ) {
-
                 labels.push(element);
             }
 
-            if (labels.length > 1) {
-
-                return false;
-            }
+            if (labels.length > 1) return false;
 
             const chat = labels.find(
                 label =>
@@ -1106,16 +1031,8 @@
 
             if (
                 chat &&
-                (
-                    element.querySelector("svg") ||
-                    element.querySelector(
-                        ".arg-nav-custom-image"
-                    )
-                )
-            ) {
-
-                return true;
-            }
+                element.querySelector("svg")
+            ) return true;
 
             element = element.parentElement;
         }
@@ -1124,24 +1041,20 @@
     }
 
     // ==========================================
-    // PENCEGAT KLIK NAVIGASI CHAT
+    // INTERCEPT CLICK
     // ==========================================
 
-    function bindNavigation() {
+    function bindEvents() {
 
         window.addEventListener(
             "click",
             function (event) {
 
-                if (SCREEN.matches) return;
-
                 const path = event.composedPath();
 
-                // Jangan mengganggu tombol
-                // di dalam Pusat Layanan.
+                // Klik dalam popup tidak dicegat.
 
                 if (host && path.includes(host)) {
-
                     return;
                 }
 
@@ -1152,17 +1065,27 @@
                         element.classList.contains(
                             "arg-navigation-chat"
                         )
-                ) || isNavigationChat(event.target);
+                ) || isChatNavigation(event.target);
 
-                if (!isChat) return;
+                if (isChat && !SCREEN.matches) {
 
-                event.preventDefault();
+                    event.preventDefault();
 
-                event.stopPropagation();
+                    event.stopPropagation();
 
-                event.stopImmediatePropagation();
+                    event.stopImmediatePropagation();
 
-                openService();
+                    openService();
+
+                    return;
+                }
+
+                // Desktop: klik di luar popup
+                // akan menutup popup.
+
+                if (SCREEN.matches) {
+                    closeService();
+                }
 
             },
             true
@@ -1173,7 +1096,6 @@
             function (event) {
 
                 if (event.key === "Escape") {
-
                     closeService();
                 }
             }
@@ -1181,46 +1103,35 @@
     }
 
     // ==========================================
-    // PRELOAD GAMBAR CUSTOM
+    // MONITOR WEBSITE DINAMIS
     // ==========================================
 
-    function prepareImage() {
+    function observeRoot(currentRoot) {
 
-        const image = new Image();
+        if (observed.has(currentRoot)) return;
 
-        image.onload = function () {
+        observed.add(currentRoot);
 
-            imageReady = true;
+        const observer = new MutationObserver(
+            scheduleRefresh
+        );
 
-            scheduleRefresh();
-        };
-
-        image.onerror = function () {
-
-            imageReady = false;
-
-            console.warn(
-                "[ARG V11] Gambar gagal dimuat. " +
-                "Ikon navigasi asli dipertahankan."
-            );
-        };
-
-        image.src = CONFIG.imageURL;
+        observer.observe(currentRoot, {
+            childList: true,
+            subtree: true,
+            characterData: true
+        });
     }
-
-    // ==========================================
-    // DETEKSI DOM DAN SHADOW DOM
-    // ==========================================
 
     function scanWebsite(currentRoot = document) {
 
         if (currentRoot === root) return;
 
-        installNavigationCSS(currentRoot);
+        installNavCSS(currentRoot);
 
         observeRoot(currentRoot);
 
-        replaceNavigationIcon(currentRoot);
+        replaceChatIcons(currentRoot);
 
         for (
             const element of
@@ -1239,45 +1150,13 @@
         }
     }
 
-    // ==========================================
-    // RESPONSIVE OTOMATIS
-    // ==========================================
+    function refresh() {
 
-    function updateResponsive() {
-
-        if (SCREEN.matches) {
-
-            closeService();
+        if (!host || !host.isConnected) {
+            createInterface();
         }
 
-        scheduleRefresh();
-    }
-
-    // ==========================================
-    // MONITOR WEBSITE DINAMIS
-    // ==========================================
-
-    function observeRoot(currentRoot) {
-
-        if (
-            !currentRoot ||
-            observedRoots.has(currentRoot)
-        ) return;
-
-        observedRoots.add(currentRoot);
-
-        const observer = new MutationObserver(
-            scheduleRefresh
-        );
-
-        observer.observe(currentRoot, {
-
-            childList: true,
-
-            subtree: true,
-
-            characterData: true
-        });
+        scanWebsite();
     }
 
     function scheduleRefresh() {
@@ -1295,19 +1174,16 @@
         }, 250);
     }
 
-    function refresh() {
+    // ==========================================
+    // RESPONSIVE OTOMATIS
+    // ==========================================
 
-        if (!host || !host.isConnected) {
+    function updateResponsive() {
 
-            createInterface();
-        }
+        // Popup yang sedang terbuka tetap terbuka.
+        // CSS otomatis mengubah bentuknya.
 
-        scanWebsite();
-
-        if (SCREEN.matches) {
-
-            closeService();
-        }
+        scheduleRefresh();
     }
 
     // ==========================================
@@ -1318,9 +1194,7 @@
 
         createInterface();
 
-        bindNavigation();
-
-        prepareImage();
+        bindEvents();
 
         refresh();
 
@@ -1343,32 +1217,27 @@
             refresh
         );
 
-        [
-            500,
-            1000,
-            2500,
-            5000,
-            10000
-        ].forEach(function (delay) {
+        [500, 1500, 3000, 6000, 10000]
+            .forEach(function (delay) {
 
-            setTimeout(refresh, delay);
-        });
+                setTimeout(refresh, delay);
+            });
 
         window.ARGSupport = {
 
-            version: "11.0",
+            version: "12.0",
 
             open: openService,
 
             close: closeService,
 
-            livechat: openLiveChat,
+            toggle: toggleService,
 
             refresh: refresh
         };
 
         console.info(
-            "[ARG SUPPORT V11] Responsive Active"
+            "[ARG SUPPORT V12] Responsive Active"
         );
     }
 
