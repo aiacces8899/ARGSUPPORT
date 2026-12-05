@@ -12,7 +12,7 @@
         mobileWidth: 767,
 
         widgetURL:
-            "https://atlas.caltech.it.com/w/w.js",
+            "https://find-arg.info/livechat-aresgacor",
 
         mobileImage:
             "https://www.image2url.com/r2/default/images/1796464474024-318d77c8-33e1-4e7c-ba3a-73d6458529d6.png",
