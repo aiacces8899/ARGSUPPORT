@@ -2,7 +2,7 @@
 
 (function () {
     const NEW_IMAGE_URL =
-        "https://plcl.me/images/c2vrV.png";
+        "https://www.image2url.com/r2/default/images/1796782152180-59550b97-3f43-45e5-a411-6307d2351ad4.png";
 
     const TARGET_SELECTOR = 'img[alt="jackpot-bg"]';
     const MAX_RETRY = 40;
