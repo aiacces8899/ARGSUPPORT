@@ -28,7 +28,7 @@
             "https://www.image2url.com/r2/default/images/1796464474024-318d77c8-33e1-4e7c-ba3a-73d6458529d6.png",
 
         livechatURL:
-            "https://find-arg.info/livechat-aresgacor",
+            "https://chat.onechat.dev/index.html?id=f64ca339-1087-423d-ad93-3d11747608b8&language=id&unverifiedAdditionalData=%7B%22custom_action_user_token%22%3A%22_ONLINE_ID_%22%7D",
 
         telegramURL:
             "https://find-arg.info/telegramofficial",
